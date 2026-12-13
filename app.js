@@ -490,10 +490,10 @@ function renderLists() {
     <div class="glabel" style="margin-top:1.6rem">Skabeloner</div>
     ${tpl.length ? tpl.map(row).join('') : '<p class="muted small" style="margin:.2rem .3rem">Fx en pakkeliste til ferien. Lav en liste og tryk ✏️ → "Gem som skabelon", eller opret en ny skabelon.</p>'}
     <button class="btn ghost" data-act="newtpl" style="margin-top:.6rem">＋ Ny skabelon</button>
-    <div class="glabel" style="margin-top:1.6rem">Konto</div>
-    <p class="muted" style="margin:.2rem .3rem .6rem">Logget ind som <b>${esc(state.me)}</b></p>
-    ${window.BronimoPasskey && window.PublicKeyCredential ? '<button class="btn ghost" data-act="faceid">Slå Face ID til på denne enhed</button>' : ''}
-    <button class="btn ghost" data-act="logout" style="margin-top:.5rem">Log ud</button>`;
+    <div class="glabel" style="margin-top:1.6rem">Grundindstillinger<span class="r">ens i alle familiens apps</span></div>
+    <div class="card pad" id="baseSettings"></div>
+    <p class="muted small" style="margin:.6rem .3rem;text-align:center">Logget ind som <b>${esc(state.me)}</b></p>`;
+  if (window.BronimoSettings) BronimoSettings.mount($('baseSettings'), { sb });
 }
 async function listsClick(e) {
   const b = e.target.closest('[data-act]'); if (!b) return;
@@ -504,8 +504,6 @@ async function listsClick(e) {
   else if (act === 'edit' && l) editList(l);
   else if (act === 'new') newList('list');
   else if (act === 'newtpl') newList('template');
-  else if (act === 'faceid') { try { await BronimoPasskey.enroll(sb); toast('Face ID er slået til'); } catch (err) { toast(err.message || 'Det lykkedes ikke', 4000); } }
-  else if (act === 'logout') { await sb.auth.signOut(); }
 }
 function newList(kind) {
   const tpl = kind === 'list' ? templates() : [];
@@ -645,10 +643,11 @@ let booted = false;
 async function boot() {
   if (booted) return; booted = true;
   const { data: name, error } = await sb.rpc('my_display_name');
-  if (error || !name) { await sb.auth.signOut(); booted = false; showAuth('Din konto har ikke adgang. Bed om at blive tilføjet.'); return; }
+  if (error || !name) { await sb.auth.signOut({ scope: 'local' }); booted = false; showAuth('Din konto har ikke adgang. Bed om at blive tilføjet.'); return; }
   state.me = name;
   showApp();
   if (window.BronimoPasskey) BronimoPasskey.offer(sb);
+  if (window.BronimoSettings) BronimoSettings.init(sb);
   setTab('todo');
   try { await loadAll(); render(); } catch (e) { $('syncDot').classList.add('offline'); $('view').innerHTML = `<div class="empty"><b>⚠️</b>Kunne ikke hente listerne.<br><small>${esc(e.message)}</small></div>`; }
   const ch = sb.channel('todo');
