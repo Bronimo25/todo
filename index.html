@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Todo</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#F7F5F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Todo">
+<meta name="format-detection" content="telephone=no">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script src="passkey.js"></script>
+<link rel="stylesheet" href="style.css?v=20261213a">
+</head>
+<body>
+
+<!-- ---------- Login ---------- -->
+<div class="auth hidden" id="auth">
+  <div class="auth-card">
+    <img class="auth-logo" src="icons/icon-192.png" alt="">
+    <h1>Todo</h1>
+    <p>Familiens lister og opgaver. Log ind med samme konto som dashboardet, indkøb og mad.</p>
+    <input class="input" id="authEmail" type="email" placeholder="E-mail" autocomplete="username" inputmode="email" aria-label="E-mail">
+    <input class="input" id="authPassword" type="password" placeholder="Adgangskode" autocomplete="current-password" aria-label="Adgangskode">
+    <button class="btn" id="authLoginBtn" type="button">Log ind</button>
+    <div class="err" id="authError"></div>
+  </div>
+</div>
+
+<!-- ---------- App ---------- -->
+<div id="app" class="hidden">
+  <header class="top">
+    <div class="top-row">
+      <h1 id="title">Todo</h1>
+      <span class="sync-dot" id="syncDot" title="Synkroniseret"></span>
+    </div>
+    <div class="chips-row" id="listChips"></div>
+    <div class="chips-row who" id="whoChips"></div>
+  </header>
+
+  <main id="view"></main>
+
+  <form class="quick" id="quick" autocomplete="off">
+    <button type="button" class="q-who" id="qWho" aria-label="Ansvarlig"></button>
+    <input id="qText" class="q-input" placeholder="Tilføj opgave…" enterkeyhint="done" aria-label="Ny opgave">
+    <button type="submit" class="q-add" id="qAdd">Tilføj</button>
+    <button type="button" class="q-target" id="qTarget"></button>
+  </form>
+
+  <nav class="tabbar" id="tabbar">
+    <button data-tab="todo" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16.5 9"/></svg><span>Todo</span></button>
+    <button data-tab="lists" type="button"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span>Lister</span></button>
+  </nav>
+</div>
+
+<div class="sheet-bg hidden" id="sheetBg"></div>
+<section class="sheet hidden" id="sheet" role="dialog" aria-modal="true"><div class="sheet-grip"></div><div id="sheetBody"></div></section>
+
+<div class="toast" id="toast"><span id="toastMsg"></span><button type="button" id="toastUndo" class="toast-undo hidden">Fortryd</button></div>
+
+<script src="app.js?v=20261213a"></script>
+</body>
+</html>
