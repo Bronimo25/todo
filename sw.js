@@ -1,4 +1,4 @@
-const CACHE_NAME = 'todo-v2';
+const CACHE_NAME = 'todo-v3';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const SHELL_FILES = [
   './icons/icon-512.png',
   './passkey.js',
   './bronimo-settings.js',
+  './bronimo-sheet.js',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'
 ];
 
