@@ -437,7 +437,7 @@ function openItem(id) {
       ${secs.length ? `<div class="lbl">Sektion</div><div class="seg" data-f="section_id"><button data-v="" class="${!d.section_id ? 'on' : ''}">Ingen</button>${secs.map((s) => `<button data-v="${s.id}" class="${d.section_id === s.id ? 'on' : ''}">${esc(s.name)}</button>`).join('')}</div>` : ''}
       <div class="lbl">Note</div><textarea class="input" id="eNote" placeholder="Fx hvor tingene ligger">${esc(d.note || '')}</textarea>
       <p class="muted small">${it.created_by ? `Oprettet af ${esc(it.created_by)}` : ''}${it.done_at ? ` · klaret af ${esc(it.done_by || '?')}` : ''}</p>
-      <div class="btn-row"><button class="btn ghost" id="eDel">Slet</button><button class="btn" id="eSave">Gem</button></div>`);
+      <div class="btn-row"><button class="btn ghost danger" id="eDel">Slet</button></div>`, save);
     const keep = () => { d.title = $('eTitle').value; d.note = $('eNote').value; };
     $('sheetBody').onclick = async (e) => {
       const b = e.target.closest('[data-v]'); const ev = e.target.closest('[data-every]');
@@ -449,16 +449,22 @@ function openItem(id) {
         draw();
       } else if (ev) { keep(); d.repeat_every = +ev.dataset.every; draw(); }
       else if (e.target.id === 'eDel') {
-        if (e.target.dataset.sure) { state.items = state.items.filter((i) => i.id !== id); closeSheet(); render(); run(sb.from('todo_items').delete().eq('id', id), 'Slettet'); }
-        else { e.target.dataset.sure = '1'; e.target.textContent = 'Tryk igen for at slette'; e.target.classList.add('danger'); }
-      } else if (e.target.id === 'eSave') {
-        keep();
-        const patch = { title: d.title.trim() || it.title, note: d.note.trim() || null, assignee: d.assignee, due: d.due, repeat: d.repeat, repeat_every: d.repeat_every || 1, list_id: d.list_id, section_id: d.section_id, updated_at: new Date().toISOString() };
-        Object.assign(it, patch); closeSheet(); render();
-        run(sb.from('todo_items').update(patch).eq('id', id));
+        if (e.target.dataset.sure) { state.items = state.items.filter((i) => i.id !== id); closeSheet(true); render(); run(sb.from('todo_items').delete().eq('id', id), 'Slettet'); }
+        else { e.target.dataset.sure = '1'; e.target.textContent = 'Tryk igen for at slette'; }
       }
     };
     $('eDue').onchange = (e) => { keep(); d.due = e.target.value || null; draw(); };
+  };
+  // Gemmes, når arket lukkes. Fortryd sætter de gamle værdier tilbage.
+  const FIELDS = ['title', 'note', 'assignee', 'due', 'repeat', 'repeat_every', 'list_id', 'section_id'];
+  const save = () => {
+    if ($('eTitle')) { d.title = $('eTitle').value; d.note = $('eNote').value; }
+    const patch = { title: d.title.trim() || it.title, note: (d.note || '').trim() || null, assignee: d.assignee, due: d.due, repeat: d.repeat, repeat_every: d.repeat_every || 1, list_id: d.list_id, section_id: d.section_id };
+    const prev = {}; FIELDS.forEach((k) => { prev[k] = it[k] ?? null; });
+    if (FIELDS.every((k) => BronimoSheet.same(prev[k], patch[k] ?? null))) return;
+    Object.assign(it, patch); render();
+    run(sb.from('todo_items').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id));
+    BronimoSheet.saved(async () => { Object.assign(it, prev); render(); await run(sb.from('todo_items').update({ ...prev, updated_at: new Date().toISOString() }).eq('id', id)); });
   };
   draw();
 }
@@ -512,7 +518,11 @@ function newList(kind) {
     openSheet(`<h2>${kind === 'template' ? 'Ny skabelon' : 'Ny liste'}</h2>
       <div class="namerow"><input class="input emoji-in" id="nEmoji" value="${kind === 'template' ? '🧳' : '📝'}" aria-label="Emoji"><input class="input" id="nName" placeholder="Navn, fx Jul 2026" aria-label="Navn"></div>
       ${tpl.length ? `<div class="lbl">Start fra skabelon</div><div class="seg"><button data-t="" class="${!from ? 'on' : ''}">Tom liste</button>${tpl.map((t) => `<button data-t="${t.id}" class="${from === t.id ? 'on' : ''}">${esc(t.emoji)} ${esc(t.name)}</button>`).join('')}</div>` : ''}
-      <div class="btn-row"><button class="btn" id="nSave">Opret</button></div>`);
+      <div class="btn-row"><button class="btn" id="nSave">Tilføj</button></div>`, () => {
+      // Luk = gem: har man skrevet et navn, oprettes listen også ved luk
+      const name = $('nName').value.trim(); if (!name) return;
+      copyList(from || null, { name, emoji: $('nEmoji').value.trim() || '📝', kind }).then((id) => { if (id) { scheduleReload(); BronimoSheet.saved(null, `Tilføjet: ${name}`); } });
+    });
     $('sheetBody').onclick = async (e) => {
       const t = e.target.closest('[data-t]');
       if (t) {
@@ -523,7 +533,7 @@ function newList(kind) {
         const name = $('nName').value.trim(); if (!name) { $('nName').focus(); return; }
         e.target.disabled = true;
         const id = await copyList(from || null, { name, emoji: $('nEmoji').value.trim() || '📝', kind });
-        if (id) { closeSheet(); await loadAll(); state.cur = id; ls.set('todo-cur', id); setTab('todo'); }
+        if (id) { closeSheet(true); await loadAll(); state.cur = id; ls.set('todo-cur', id); setTab('todo'); }
         else e.target.disabled = false;
       }
     };
@@ -558,22 +568,20 @@ function editList(l) {
       <div class="lbl">Sektioner</div>
       ${secs.map((s, i) => `<div class="secrow"><input class="input" data-sec="${i}" value="${esc(s.name)}" aria-label="Sektion"><button class="mini" data-up="${i}" aria-label="Flyt op">↑</button><button class="mini" data-rm="${i}" aria-label="Fjern">✕</button></div>`).join('')}
       <button class="link-btn" id="lAddSec">＋ Tilføj sektion</button>`}
-      <div class="btn-row"><button class="btn" id="lSave">Gem</button></div>
       ${l.kind === 'list' ? '<button class="btn ghost" id="lTpl" style="margin-bottom:.5rem">🧳 Gem som skabelon</button>' : ''}
       ${l.kind === 'template' ? '<button class="btn ghost" id="lUse" style="margin-bottom:.5rem">＋ Ny liste fra skabelonen</button>' : ''}
-      ${l.kind === 'aarshjul' ? '' : '<button class="btn ghost" id="lDel">Slet</button>'}`);
+      ${l.kind === 'aarshjul' ? '' : '<button class="btn ghost danger" id="lDel">Slet</button>'}`, () => { keep(); saveListUndoable(l, secs); });
     const keep = () => { document.querySelectorAll('[data-sec]').forEach((inp) => { secs[+inp.dataset.sec].name = inp.value; }); };
     $('sheetBody').onclick = async (e) => {
       const t = e.target;
       if (t.dataset.rm) { keep(); secs.splice(+t.dataset.rm, 1); draw(); }
       else if (t.dataset.up) { keep(); const i = +t.dataset.up; if (i > 0) [secs[i - 1], secs[i]] = [secs[i], secs[i - 1]]; draw(); }
       else if (t.id === 'lAddSec') { keep(); secs.push({ name: '' }); draw(); const ins = document.querySelectorAll('[data-sec]'); ins[ins.length - 1].focus(); }
-      else if (t.id === 'lSave') { keep(); t.disabled = true; await saveList(l, secs); closeSheet(); }
-      else if (t.id === 'lTpl') { keep(); await saveList(l, secs); const id = await copyList(l.id, { name: l.name, emoji: l.emoji, kind: 'template' }); if (id) { closeSheet(); toast('Gemt som skabelon'); scheduleReload(); } }
-      else if (t.id === 'lUse') { closeSheet(); newListFrom(l); }
+      else if (t.id === 'lTpl') { keep(); await saveList(l, secs); const id = await copyList(l.id, { name: l.name, emoji: l.emoji, kind: 'template' }); if (id) { closeSheet(true); toast('Gemt som skabelon'); scheduleReload(); } }
+      else if (t.id === 'lUse') { keep(); await saveList(l, secs); closeSheet(true); newListFrom(l); }
       else if (t.id === 'lDel') {
-        if (t.dataset.sure) { closeSheet(); state.lists = state.lists.filter((x) => x !== l); if (state.cur === l.id) state.cur = 'all'; render(); run(sb.from('todo_lists').delete().eq('id', l.id), 'Slettet'); }
-        else { t.dataset.sure = '1'; t.textContent = `Tryk igen: slet "${l.name}" og alle punkter`; t.classList.add('danger'); }
+        if (t.dataset.sure) { closeSheet(true); state.lists = state.lists.filter((x) => x !== l); if (state.cur === l.id) state.cur = 'all'; render(); run(sb.from('todo_lists').delete().eq('id', l.id), 'Slettet'); }
+        else { t.dataset.sure = '1'; t.textContent = `Tryk igen: slet "${l.name}" og alle punkter`; }
       }
     };
   };
@@ -583,8 +591,21 @@ function newListFrom(tpl) {
   newList('list');
   const b = document.querySelector(`[data-t="${tpl.id}"]`); if (b) b.click();
 }
-async function saveList(l, secs) {
-  const name = $('lName').value.trim() || l.name; const emoji = $('lEmoji').value.trim() || l.emoji;
+// Luk = gem for "Ret liste": gemmer kun, hvis noget er ændret, og tilbyder Fortryd for navn, emoji og sektionernes navne/rækkefølge.
+// Er en sektion fjernet, kan den ikke fortrydes (punkterne i den mister deres sektion), så vises kun "Gemt ✓".
+function saveListUndoable(l, secs) {
+  const name = ($('lName') ? $('lName').value.trim() : '') || l.name, emoji = ($('lEmoji') ? $('lEmoji').value.trim() : '') || l.emoji;
+  const old = sectionsOf(l.id).map((s) => ({ ...s }));
+  const norm = (arr) => arr.filter((s) => (s.name || '').trim()).map((s) => [s.id || null, s.name.trim()]);
+  if (name === l.name && emoji === l.emoji && BronimoSheet.same(norm(old), norm(secs))) return;
+  const before = { name: l.name, emoji: l.emoji };
+  const removed = old.some((o) => !secs.some((s) => s.id === o.id && (s.name || '').trim()));
+  saveList(l, secs, { name, emoji }).then(() => {
+    BronimoSheet.saved(removed ? null : async () => { await saveList(l, old, before); });
+  });
+}
+async function saveList(l, secs, given) {
+  const name = given ? given.name : ($('lName').value.trim() || l.name); const emoji = given ? given.emoji : ($('lEmoji').value.trim() || l.emoji);
   if (name !== l.name || emoji !== l.emoji) { l.name = name; l.emoji = emoji; await run(sb.from('todo_lists').update({ name, emoji }).eq('id', l.id)); }
   if (l.kind === 'aarshjul') { render(); return; }
   const old = sectionsOf(l.id); const keepIds = new Set(secs.filter((s) => s.id).map((s) => s.id));
@@ -598,8 +619,16 @@ async function saveList(l, secs) {
 }
 
 // ---------- Ark og toast ----------
-function openSheet(html) { $('sheetBody').innerHTML = html; $('sheet').classList.remove('hidden'); $('sheetBg').classList.remove('hidden'); }
-function closeSheet() { $('sheet').classList.add('hidden'); $('sheetBg').classList.add('hidden'); $('sheetBody').onclick = null; }
+// Luk = gem (fælles regel, bronimo-sheet.js): onClose kører, når arket lukkes med træk ned, tryk udenfor eller ✕.
+// closeSheet(true) lukker uden at gemme (fx efter Slet eller når en handling selv har gemt).
+let sheetOnClose = null;
+function openSheet(html, onClose = null) { sheetOnClose = onClose; $('sheetBody').innerHTML = html; $('sheet').classList.remove('hidden'); $('sheetBg').classList.remove('hidden'); }
+function closeSheet(skipSave = false) {
+  if ($('sheet').classList.contains('hidden')) return;
+  const f = sheetOnClose; sheetOnClose = null;
+  if (!skipSave && f) { try { f(); } catch (e) { toast(`Kunne ikke gemme: ${e.message}`, 5000); } }
+  $('sheet').classList.add('hidden'); $('sheetBg').classList.add('hidden'); $('sheetBody').onclick = null;
+}
 let toastTimer = null; let undoFn = null;
 function toast(msg, ms = 2500, undo = null) {
   $('toastMsg').textContent = msg; undoFn = undo;
@@ -631,7 +660,8 @@ function wire() {
   $('qText').addEventListener('input', renderQuickTarget);
   $('qWho').addEventListener('click', pickWho);
   $('qTarget').addEventListener('click', pickTarget);
-  $('sheetBg').addEventListener('click', closeSheet);
+  $('sheetBg').addEventListener('click', () => closeSheet());
+  if (window.BronimoSheet) BronimoSheet.drag($('sheet'), () => closeSheet());
   $('toastUndo').addEventListener('click', () => { const f = undoFn; undoFn = null; $('toast').classList.remove('show'); if (f) f(); });
 }
 
