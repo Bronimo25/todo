@@ -195,3 +195,11 @@ main{padding-bottom:calc(var(--tabbar-h) + var(--quick-h) + 60px + env(safe-area
 .q-target{font-size:.78rem;padding:.15rem .3rem .25rem;}
 .tabbar button{font-size:.72rem;}
 .tabbar svg{width:26px;height:26px;}
+
+/* Kun lodret scroll: intet sidelæns træk på telefonen (19. dec).
+   Lange ord brydes i stedet for at gøre siden bredere, og siden og arkene kan ikke trækkes vandret.
+   Bevidst vandrette rækker (chips) og tabeller ruller stadig vandret i deres egen boks. */
+html{overflow-x:hidden;overscroll-behavior-x:none;}
+body{overflow-wrap:break-word;}
+@media (max-width:768px){body{overflow-wrap:anywhere;}table{overflow-wrap:normal;}}
+.sheet{overflow-x:hidden;overscroll-behavior-x:none;}
