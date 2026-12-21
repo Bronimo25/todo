@@ -65,11 +65,13 @@ const repeatText = (it) => {
 };
 
 // ---------- Personer ----------
+// Familiens faste farver, de samme som på dashboardet (--p-… i dets styles.css)
+const FAMILY_COLORS = { Rune: '#90d083', 'Lærke': '#f48fae', Filippa: '#c79df0', William: '#86b9f6' };
 const person = (name) => state.people.find((p) => p.name === name);
+const personColor = (name) => FAMILY_COLORS[name] || (person(name) || {}).color || '#9a958a';
 function avatar(name, cls = '') {
   if (!name) return `<span class="av all ${cls}" title="Fælles">👪</span>`;
-  const p = person(name);
-  return `<span class="av ${cls}" style="background:${esc(p ? p.color : '#9a958a')}" title="${esc(name)}">${esc(name.slice(0, 1).toUpperCase())}</span>`;
+  return `<span class="av ${FAMILY_COLORS[name] ? 'fam' : ''} ${cls}" style="background:${esc(personColor(name))}" title="${esc(name)}">${esc(name.slice(0, 1).toUpperCase())}</span>`;
 }
 const whoMatch = (assignee) => {
   const w = state.who;
@@ -110,7 +112,7 @@ async function loadAll() {
     const ia = ORDER.indexOf(a.name), ib = ORDER.indexOf(b.name);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.position - b.position;
   });
-  if (!state.people.length) state.people = ORDER.map((name, i) => ({ name, color: ['#e0662f', '#7c4dd9', '#d9577f', '#2f6fe4'][i] }));
+  if (!state.people.length) state.people = ORDER.map((name) => ({ name, color: FAMILY_COLORS[name] }));
   const [at, ad] = await Promise.all([sb.from('aarshjul_tasks').select('*').order('position'), sb.from('aarshjul_done').select('*')]);
   state.aarReady = !at.error && !ad.error;
   state.aarTasks = at.data || []; state.aarDone = ad.data || [];
@@ -165,7 +167,7 @@ function renderChips() {
   $('listChips').innerHTML = `<button class="chip ${state.cur === 'all' ? 'on' : ''}" data-list="all">Alle<span class="n">${allN}</span></button>` +
     shown.map((l) => `<button class="chip ${state.cur === l.id ? 'on' : ''}" data-list="${l.id}">${esc(l.emoji)} ${esc(l.name)}<span class="n">${countOpen(l)}</span></button>`).join('');
   const whoOpts = [['alle', 'Alle'], ...(person(state.me) ? [['mine', 'Mine']] : []), ['faelles', '👪 Fælles'], ...state.people.filter((p) => p.name !== state.me).map((p) => [p.name, p.name])];
-  $('whoChips').innerHTML = whoOpts.map(([k, t]) => `<button class="chip ${state.who === k ? 'on' : ''}" data-who="${esc(k)}">${person(k) ? `<span class="dot" style="background:${esc(person(k).color)}"></span>` : ''}${esc(t)}</button>`).join('');
+  $('whoChips').innerHTML = whoOpts.map(([k, t]) => `<button class="chip ${state.who === k ? 'on' : ''}" data-who="${esc(k)}">${person(k) ? `<span class="dot" style="background:${esc(personColor(k))}"></span>` : ''}${esc(t)}</button>`).join('');
 }
 
 function itemHtml(it) {
