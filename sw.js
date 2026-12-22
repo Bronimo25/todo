@@ -1,20 +1,17 @@
-const CACHE_NAME = 'todo-v4';
+// Appens egne filer hentes fra telefonen, så den åbner straks og virker uden net.
+// Kun index.html spørger serveren først (højst 2,5 sekunder). Den peger på filerne med ?v=, så en ny udgave slår igennem med det samme.
+const VERSION = '20261222a'; // samme som ?v= i index.html
+const CACHE_NAME = `todo-${VERSION}`;
+const v = f => `./${f}?v=${VERSION}`;
 const SHELL_FILES = [
-  './',
-  './index.html',
-  './style.css',
-  './app.js',
-  './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './passkey.js',
-  './bronimo-settings.js',
-  './bronimo-sheet.js',
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'
+  './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './vendor/supabase-2.121.0.js',
+  v('style.css'), v('app.js'), v('store.js'), v('todo-logic.js'), v('passkey.js'), v('bronimo-settings.js'), v('bronimo-sheet.js')
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE_NAME)
+    .then(cache => cache.addAll(SHELL_FILES.map(f => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -25,19 +22,27 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Netværk først (nyeste udgave), cache som fallback — så appen kan åbnes i butikken uden dækning.
-// Supabase-kald røres ikke; kun appens egne filer og supabase-js fra CDN.
+async function page(request) {
+  const fresh = fetch(request.url, { cache: 'no-cache' }).then(res => {
+    if (!res.ok) throw new Error(res.status);
+    const copy = res.clone(); caches.open(CACHE_NAME).then(c => c.put('./index.html', copy));
+    return res;
+  });
+  fresh.catch(() => {});
+  const saved = await caches.match('./index.html');
+  if (!saved) return fresh;
+  return Promise.race([fresh, new Promise(ok => setTimeout(ok, 2500, saved))]).catch(() => saved);
+}
+async function asset(request) {
+  const hit = await caches.match(request);
+  if (hit) return hit;
+  const res = await fetch(request);
+  if (res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then(c => c.put(request, copy)); }
+  return res;
+}
+
+// Supabase-kald røres ikke; kun appens egne filer.
 self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
-  const isShell = url.origin === self.location.origin || url.hostname === 'cdn.jsdelivr.net';
-  if (!isShell) return;
-  event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        if (response.ok) { const copy = response.clone(); caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)); }
-        return response;
-      })
-      .catch(() => caches.match(event.request).then(cached => cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined)))
-  );
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+  event.respondWith(event.request.mode === 'navigate' ? page(event.request) : asset(event.request));
 });
