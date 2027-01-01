@@ -1,6 +1,6 @@
 // Appens egne filer hentes fra telefonen, så den åbner straks og virker uden net.
 // Kun index.html spørger serveren først (højst 2,5 sekunder). Den peger på filerne med ?v=, så en ny udgave slår igennem med det samme.
-const VERSION = '20261222a'; // samme som ?v= i index.html
+const VERSION = '20270101a'; // samme som ?v= i index.html
 const CACHE_NAME = `todo-${VERSION}`;
 const v = f => `./${f}?v=${VERSION}`;
 const SHELL_FILES = [
